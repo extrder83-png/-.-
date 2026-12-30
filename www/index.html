@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>তির-ধনুক পাখি শিকার</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd0f5;font-family:sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let W,H,bx,by,G,state='start',score,arrows,level,hits,birds=[],shots=[],puffs=[],aim=null,best=0,last=0,msg='',msgT=0;
+try{best=+localStorage.getItem('archBest')||0}catch(e){}
+function resize(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);bx=Math.max(60,W*.18);by=H*.75;G=H*.7}
+addEventListener('resize',resize);resize();
+function reset(){score=0;arrows=12;level=1;hits=0;birds=[];shots=[];puffs=[];msg='';state='play';for(let i=0;i<3;i++)spawn()}
+function spawn(){const dir=Math.random()<.7?-1:1,gold=Math.random()<.12;
+birds.push({x:dir<0?W+30+Math.random()*W*.5:-30-Math.random()*W*.5,y:H*.12+Math.random()*H*.45,
+v:dir*(50+Math.random()*50+level*14)*(gold?1.5:1),p:Math.random()*7,gold,r:gold?17:22,
+col:gold?'#ffc400':['#e8524a','#7a4fd0','#2f9e6e','#f07c2a'][Math.random()*4|0]})}
+function vel(){const dx=aim.sx-aim.x,dy=aim.sy-aim.y,l=Math.hypot(dx,dy),max=130;
+if(l<12)return null;const k=Math.min(l,max)/l,m=Math.max(W,H)*1.35/max;return{vx:dx*k*m,vy:dy*k*m,pow:Math.min(l,max)/max}}
+c.onpointerdown=e=>{if(state!=='play'){reset();return}if(arrows>0){aim={sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY};c.setPointerCapture(e.pointerId)}};
+c.onpointermove=e=>{if(aim){aim.x=e.clientX;aim.y=e.clientY}};
+c.onpointerup=()=>{if(!aim)return;const v=vel();if(v&&state==='play'){shots.push({x:bx,y:by,vx:v.vx,vy:v.vy});arrows--}aim=null};
+c.onpointercancel=()=>aim=null;
+function update(dt){
+for(const b of birds){b.x+=b.v*dt;b.p+=dt*10;b.y+=Math.sin(b.p*.3)*18*dt;
+ if(b.v<0&&b.x<-40)b.x=W+40;if(b.v>0&&b.x>W+40)b.x=-40}
+for(const s of shots){s.vy+=G*dt;const ox=s.x,oy=s.y;s.x+=s.vx*dt;s.y+=s.vy*dt;
+ for(const b of birds){if(b.dead)continue;const dx=s.x-ox,dy=s.y-oy,t=Math.max(0,Math.min(1,((b.x-ox)*dx+(b.y-oy)*dy)/(dx*dx+dy*dy||1)));
+  if(Math.hypot(ox+dx*t-b.x,oy+dy*t-b.y)<b.r+4){b.dead=true;hits++;const pts=b.gold?50:10;score+=pts;
+   msg='+'+pts;msgT=1;if(b.gold){arrows+=2;msg+='  +২ তির'}
+   for(let i=0;i<14;i++)puffs.push({x:b.x,y:b.y,vx:Math.random()*200-100,vy:Math.random()*200-130,t:1,col:b.col});
+   if(hits%5===0){level++;arrows+=6;msg='লেভেল '+level+'!  +৬ তির';msgT=1.8}}}}
+shots=shots.filter(s=>s.y<H&&s.x<W+60&&s.x>-60);
+const n=birds.filter(b=>b.dead).length;birds=birds.filter(b=>!b.dead);for(let i=0;i<n;i++)spawn();
+for(const p of puffs){p.vy+=250*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.t-=dt}
+puffs=puffs.filter(p=>p.t>0);msgT-=dt;
+if(arrows<=0&&!shots.length){state='over';aim=null;if(score>best){best=score;try{localStorage.setItem('archBest',best)}catch(e){}}}}
+function ell(a,b,rx,ry,col){x.fillStyle=col;x.beginPath();x.ellipse(a,b,rx,ry,0,0,7);x.fill()}
+function line(pts,col,w){x.strokeStyle=col;x.lineWidth=w;x.beginPath();pts.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.stroke()}
+function arrow(a,b,ang){x.save();x.translate(a,b);x.rotate(ang);line([[-42,0],[6,0]],'#6b3f1d',3);
+x.fillStyle='#444';x.beginPath();x.moveTo(14,0);x.lineTo(3,-6);x.lineTo(3,6);x.fill();
+line([[-48,-7],[-40,0],[-48,7]],'#d33',3);x.restore()}
+function bird(b){x.save();x.translate(b.x,b.y);x.scale(b.v<0?-b.r/22:b.r/22,b.r/22);
+ell(-22,-2,11,5,b.col);ell(0,0,22,15,b.col);ell(17,-10,11,11,b.col);
+x.fillStyle='#f59f00';x.beginPath();x.moveTo(26,-13);x.lineTo(39,-9);x.lineTo(26,-5);x.fill();
+ell(20,-13,4,4,'#fff');ell(21,-13,2,2,'#000');
+x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.moveTo(-10,-3);x.lineTo(8,-3);x.lineTo(-7,-3+Math.sin(b.p)*24);x.fill();x.restore()}
+function text(t,a,b,s,col){x.font='bold '+s+'px sans-serif';x.textAlign='center';x.lineWidth=4;x.strokeStyle='rgba(0,0,0,.5)';x.strokeText(t,a,b);x.fillStyle=col||'#fff';x.fillText(t,a,b)}
+function draw(){
+const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#6fc0f2');g.addColorStop(1,'#dff4ff');x.fillStyle=g;x.fillRect(0,0,W,H);
+ell(W*.82,H*.15,28,28,'#ffe066');
+for(const [a,b] of [[.2,.2],[.6,.32]]){ell(W*a,H*b,42,16,'#fff');ell(W*a+20,H*b-10,26,18,'#fff')}
+ell(W*.25,H*1.02,W*.7,H*.17,'#8bcf6a');ell(W*.85,H*1.04,W*.6,H*.15,'#6fb850');x.fillStyle='#5a9e3f';x.fillRect(0,H*.93,W,H*.07);
+let ang=-.4,pull=0,v=aim&&vel();if(v){ang=Math.atan2(v.vy,v.vx);pull=v.pow*24}
+line([[bx-6,by+20],[bx-20,by+H*.18]],'#333',6);line([[bx-6,by+20],[bx+10,by+H*.18]],'#333',6);
+line([[bx-6,by-18],[bx-6,by+22]],'#2b6cb0',12);ell(bx-6,by-32,13,13,'#c98e62');
+x.save();x.translate(bx,by);x.rotate(ang);x.strokeStyle='#7a4a1e';x.lineWidth=5;x.beginPath();x.arc(-6,0,34,-1.25,1.25);x.stroke();
+const tx=-6+34*Math.cos(1.25),ty=34*Math.sin(1.25);line([[tx,-ty],[tx-pull,0],[tx,ty]],'#fff',1.5);x.restore();
+if(state==='play'&&arrows>0&&!(shots.length&&!aim))arrow(bx+(30-pull)*Math.cos(ang),by+(30-pull)*Math.sin(ang),ang);
+if(v)for(let i=1;i<=9;i++){const t=i*.045;ell(bx+v.vx*t,by+v.vy*t+G*t*t/2,3,3,'rgba(0,0,0,.35)')}
+birds.forEach(bird);shots.forEach(s=>arrow(s.x,s.y,Math.atan2(s.vy,s.vx)));
+puffs.forEach(p=>{x.globalAlpha=Math.max(0,p.t);ell(p.x,p.y,5,3,p.col);x.globalAlpha=1});
+if(state!=='start'){text('স্কোর: '+score,W*.2,34,18);text('লেভেল: '+level,W*.5,34,18);text('তির: '+arrows,W*.8,34,18)}
+if(state==='play'&&msgT>0)text(msg,W/2,H*.12+30,24,'#ffe066');
+if(state!=='play'){x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,0,W,H);
+ text(state==='start'?'তির-ধনুক পাখি শিকার':'খেলা শেষ!',W/2,H*.3,28,'#ffe066');
+ if(state==='over')text('স্কোর: '+score,W/2,H*.4,24);
+ text('সেরা স্কোর: '+best,W/2,H*.47,18);
+ text('আঙুল পেছনে টেনে ছেড়ে দিন',W/2,H*.57,18);
+ text('সোনালি পাখি = ৫০ পয়েন্ট',W/2,H*.63,16);
+ text('৫টা পাখি মারলে নতুন লেভেল',W/2,H*.68,16);
+ text('▶ খেলতে ট্যাপ করুন',W/2,H*.78,22)}}
+function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(state==='play')update(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
